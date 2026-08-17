@@ -1,0 +1,67 @@
+# Tuck
+
+Hidden Bar was quietly eating 2.3 GB of RAM on my 8 GB iMac. A menu bar app. Something whose entire job is to make a few icons go away was sitting on a third of the machine's memory and helping shove Chrome and Codex out of it. When I went looking, the leaks were known upstream and had been open for months.
+
+That's a lot of failure for a very small idea, so I wrote the small idea myself.
+
+Tuck puts one dot in your menu bar. `●` means there's a pocket here. Click it and it opens: the dot goes hollow, `○`, and a thin bar `|` appears marking the fold. Everything to the left of the bar is what lives in the pocket. Click again, or wait 30 seconds, and it all tucks back in behind the dot. That's it. That's the app.
+
+No arrows, no `•••`, nothing borrowed from Hidden Bar or Bartender. One quiet mark when closed, two when open.
+
+## How it works, and why it doesn't leak
+
+Same trick every one of these apps uses, because macOS has no API for hiding another app's status item: when you collapse, the separator gets very wide and shoves everything left of it off the screen. Hidden Bar used a 10,000-point constant for that width and the menu bar layout engine choked on it over time. Tuck bounds it to your screen width.
+
+The rest is just not being sloppy:
+
+- The three glyphs are drawn once and reused. No SF Symbols, no asset catalog. Hidden Bar rebuilt its images on every click.
+- One timer for auto-hide, always invalidated before it's replaced, with tolerance so the system can coalesce it.
+- One notification observer, registered once.
+- No global mouse monitor. Auto-hide checks where the pointer is at the moment it fires, not continuously.
+- While tucked there is no timer at all. The process is asleep: zero idle wakeups until you click.
+
+On my machine it settles at 16 MB resident, 0.0% CPU, 95 KB binary, and stays there. If yours doesn't, that's a bug.
+
+## Install
+
+```sh
+git clone https://github.com/JaimeOrtegaxyz/Tuck
+cd Tuck
+make install
+```
+
+That builds it, drops it in `/Applications` and launches it. Then right-click the dot and turn on **Launch at Login**.
+
+Needs Xcode Command Line Tools (`xcode-select --install`). No Xcode, no dependencies.
+
+## Use
+
+- **Left-click the dot**: open or tuck. Clicking the bar tucks too.
+- **Right-click** (or ctrl-click) the dot: menu. Auto-hide on/off, launch at login, quit.
+- **⌘-drag** any menu bar icon to the left of the bar to put it in the pocket. Anything to the right of the bar stays put.
+- New apps sometimes drop their icon on the wrong side. ⌘-drag it over. That's macOS, not Tuck.
+
+If you ⌘-drag the bar to the *right* of the dot, Tuck refuses to tuck and beeps at you, because doing so would push the dot itself off-screen with no way back. Drag it back.
+
+## Tweak
+
+```sh
+defaults write com.tuck.app autoHideDelay -int 10   # seconds, default 30
+```
+
+Takes effect next time it schedules a hide.
+
+## Check it isn't leaking
+
+```sh
+ps -o rss= -p $(pgrep -x Tuck)   # resident memory in KB
+```
+
+Run that today, run it in three days. Same number, or file an issue.
+
+## Iterate
+
+```sh
+make run     # rebuild + relaunch from the repo, for hacking on it
+make clean
+```

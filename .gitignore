@@ -1,0 +1,4 @@
+.build/
+.swiftpm/
+Tuck.app/
+.DS_Store

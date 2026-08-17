@@ -1,0 +1,235 @@
+import AppKit
+import ServiceManagement
+
+/// The whole app: a dot and a bar in the menu bar.
+///
+/// Tucked, you see one filled dot: there's a pocket here. Open, the dot goes
+/// hollow and a thin bar appears marking the fold; everything left of the bar
+/// is what goes in the pocket.
+///
+/// Collapsing stretches the bar (bounded to screen width) so everything to its
+/// left is pushed off-screen. Same trick Hidden Bar, Vanilla and Dozer use,
+/// since there's no API for hiding another app's status item. Done here with
+/// the discipline Hidden Bar was missing: images built once, one timer, one
+/// observer, nothing re-created or re-registered per click.
+final class MenuBar: NSObject, NSMenuDelegate {
+
+    private let toggle: NSStatusItem
+    private let separator: NSStatusItem
+
+    // Three glyphs, drawn once, reused forever. No SF Symbols: nothing to load,
+    // and the strokes match each other exactly.
+    private let dot = glyph(width: 16, "Show tucked items") {
+        NSBezierPath(ovalIn: NSRect(x: 4.5, y: 4.5, width: 7, height: 7)).fill()
+    }
+    private let ring = glyph(width: 16, "Tuck items away") {
+        NSBezierPath(ovalIn: NSRect(x: 5, y: 5, width: 6, height: 6)).stroke()
+    }
+    private let bar = glyph(width: 8, "Fold") {
+        NSBezierPath(roundedRect: NSRect(x: 3.5, y: 2, width: 1, height: 12), xRadius: 0.5, yRadius: 0.5).fill()
+    }
+
+    private static func glyph(width: CGFloat, _ description: String, _ draw: @escaping () -> Void) -> NSImage {
+        let image = NSImage(size: NSSize(width: width, height: 16), flipped: false) { _ in
+            NSColor.black.set()
+            draw()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = description
+        return image
+    }
+
+    private let menu = NSMenu()
+    private let autoHideItem = NSMenuItem()
+    private let loginItem = NSMenuItem()
+
+    private var isCollapsed = false
+    private var autoHideTimer: Timer?
+    private var screenObserver: NSObjectProtocol?
+
+    private let defaults = UserDefaults.standard
+    private enum Key {
+        static let autoHide = "autoHide"            // Bool, default true
+        static let autoHideDelay = "autoHideDelay"  // seconds, default 30
+    }
+    private var autoHideEnabled: Bool { defaults.object(forKey: Key.autoHide) as? Bool ?? true }
+    private var autoHideDelay: TimeInterval {
+        let delay = defaults.double(forKey: Key.autoHideDelay)
+        return delay > 0 ? delay : 30
+    }
+
+    override init() {
+        // Order matters: each new status item lands to the LEFT of the previous one.
+        // Toggle first, separator second gives [hidden…][separator][toggle][system items].
+        toggle = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        separator = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        super.init()
+
+        toggle.autosaveName = "tuck.toggle"
+        separator.autosaveName = "tuck.separator"
+
+        if let button = toggle.button {
+            button.image = ring
+            button.target = self
+            button.action = #selector(toggleClicked)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        if let button = separator.button {
+            button.image = bar
+            button.target = self
+            button.action = #selector(collapse)
+        }
+
+        autoHideItem.action = #selector(toggleAutoHide)
+        autoHideItem.target = self
+        loginItem.title = "Launch at Login"
+        loginItem.action = #selector(toggleLaunchAtLogin)
+        loginItem.target = self
+        menu.addItem(autoHideItem)
+        menu.addItem(loginItem)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit Tuck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.delegate = self
+
+        // Registered once. Hidden Bar re-registered observers every time its menu was rebuilt.
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self, self.isCollapsed else { return }
+            self.separator.length = self.collapsedLength
+        }
+
+        // Start tucked. Give the menu bar a beat to lay the items out first, so the
+        // position check in collapse() has real coordinates to look at.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.collapse() }
+    }
+
+    deinit {
+        cancelAutoHide()
+        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
+    }
+
+    // MARK: - Collapse / expand
+
+    @objc func collapse() {
+        cancelAutoHide()
+        guard separatorIsLeftOfToggle else {
+            // The separator has been ⌘-dragged to the right of the toggle. Collapsing now
+            // would push the toggle itself off-screen with no way back. Refuse.
+            NSSound.beep()
+            return
+        }
+        isCollapsed = true
+        separator.button?.image = nil
+        separator.button?.isEnabled = false
+        separator.length = collapsedLength
+        toggle.button?.image = dot
+    }
+
+    func expand() {
+        isCollapsed = false
+        separator.length = NSStatusItem.variableLength
+        separator.button?.image = bar
+        separator.button?.isEnabled = true
+        toggle.button?.image = ring
+        scheduleAutoHide()
+    }
+
+    private var separatorIsLeftOfToggle: Bool {
+        guard let separatorX = separator.button?.window?.frame.minX,
+              let toggleX = toggle.button?.window?.frame.minX else { return false }
+        return separatorX < toggleX
+    }
+
+    /// Bounded to the widest attached screen. Hidden Bar's original 10_000pt constant is
+    /// what made the menu bar layout engine thrash (dwarvesf/hidden #343).
+    private var collapsedLength: CGFloat {
+        NSScreen.screens.map(\.frame.width).max() ?? 1920
+    }
+
+    // MARK: - Auto-hide: one timer, always invalidated before it's replaced
+
+    private func scheduleAutoHide(after delay: TimeInterval? = nil) {
+        cancelAutoHide()
+        guard autoHideEnabled else { return }
+        autoHideTimer = Timer.scheduledTimer(withTimeInterval: delay ?? autoHideDelay, repeats: false) { [weak self] _ in
+            self?.autoHideFired()
+        }
+        // Let the system coalesce this with other wakeups. Nobody needs a hide to land on the exact second.
+        autoHideTimer?.tolerance = 1
+    }
+
+    private func cancelAutoHide() {
+        autoHideTimer?.invalidate()
+        autoHideTimer = nil
+    }
+
+    private func autoHideFired() {
+        autoHideTimer = nil
+        // Don't yank the bar out from under the pointer. This is a one-off check at fire
+        // time, not a global mouse monitor (which is what leaked in Hidden Bar).
+        if mouseIsInMenuBar {
+            scheduleAutoHide(after: 3)
+            return
+        }
+        collapse()
+    }
+
+    private var mouseIsInMenuBar: Bool {
+        let point = NSEvent.mouseLocation
+        return NSScreen.screens.contains { screen in
+            let frame = screen.frame
+            let barHeight = max(NSStatusBar.system.thickness, frame.maxY - screen.visibleFrame.maxY)
+            return point.x >= frame.minX && point.x <= frame.maxX
+                && point.y >= frame.maxY - barHeight && point.y <= frame.maxY
+        }
+    }
+
+    // MARK: - Clicks and menu
+
+    @objc private func toggleClicked() {
+        let event = NSApp.currentEvent
+        let isSecondary = event?.type == .rightMouseUp
+            || (event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true)
+        if isSecondary {
+            showMenu()
+        } else if isCollapsed {
+            expand()
+        } else {
+            collapse()
+        }
+    }
+
+    private func showMenu() {
+        // Attach the menu only for the duration of the click, so a plain left-click
+        // still toggles instead of opening it.
+        toggle.menu = menu
+        toggle.button?.performClick(nil)
+        toggle.menu = nil
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        autoHideItem.title = "Auto-hide after \(Int(autoHideDelay))s"
+        autoHideItem.state = autoHideEnabled ? .on : .off
+        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    @objc private func toggleAutoHide() {
+        defaults.set(!autoHideEnabled, forKey: Key.autoHide)
+        guard !isCollapsed else { return }
+        if autoHideEnabled { scheduleAutoHide() } else { cancelAutoHide() }
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            NSLog("Tuck: launch at login failed: \(error)")
+        }
+    }
+}
