@@ -38,6 +38,7 @@ Needs Xcode Command Line Tools (`xcode-select --install`). No Xcode, no dependen
 
 - **Left-click the dot**: open or tuck. Clicking the bar tucks too.
 - **Right-click** (or ctrl-click) the dot: menu. Auto-hide on/off, launch at login, quit.
+- `kill -USR1 $(pgrep -x Tuck)` toggles too, for Raycast scripts and hotkey tools.
 - **⌘-drag** any menu bar icon to the left of the bar to put it in the pocket. Anything to the right of the bar stays put.
 - New apps sometimes drop their icon on the wrong side. ⌘-drag it over. That's macOS, not Tuck.
 

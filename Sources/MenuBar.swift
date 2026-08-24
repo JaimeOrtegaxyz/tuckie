@@ -47,6 +47,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     private var isCollapsed = false
     private var autoHideTimer: Timer?
     private var screenObserver: NSObjectProtocol?
+    private var signalSource: DispatchSourceSignal?
 
     private let defaults = UserDefaults.standard
     private enum Key {
@@ -100,6 +101,12 @@ final class MenuBar: NSObject, NSMenuDelegate {
             self.separator.length = self.collapsedLength
         }
 
+        // `kill -USR1 $(pgrep -x Tuck)` toggles, for scripts and hotkey tools.
+        signal(SIGUSR1, SIG_IGN)
+        signalSource = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
+        signalSource?.setEventHandler { [weak self] in self?.toggleTucked() }
+        signalSource?.resume()
+
         // Start tucked. Give the menu bar a beat to lay the items out first, so the
         // position check in collapse() has real coordinates to look at.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.collapse() }
@@ -107,6 +114,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
     deinit {
         cancelAutoHide()
+        signalSource?.cancel()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
     }
 
@@ -194,11 +202,13 @@ final class MenuBar: NSObject, NSMenuDelegate {
             || (event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true)
         if isSecondary {
             showMenu()
-        } else if isCollapsed {
-            expand()
         } else {
-            collapse()
+            toggleTucked()
         }
+    }
+
+    func toggleTucked() {
+        if isCollapsed { expand() } else { collapse() }
     }
 
     private func showMenu() {
