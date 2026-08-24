@@ -99,6 +99,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         ) { [weak self] _ in
             guard let self, self.isCollapsed else { return }
             self.separator.length = self.collapsedLength
+            self.separator.button?.window?.orderOut(nil)
         }
 
         // `kill -USR1 $(pgrep -x Tuck)` toggles, for scripts and hotkey tools.
@@ -132,11 +133,20 @@ final class MenuBar: NSObject, NSMenuDelegate {
         separator.button?.image = nil
         separator.button?.isEnabled = false
         separator.length = collapsedLength
+        // The push lives in the status bar's LAYOUT, not in the window: once the
+        // length is registered, the screen-wide window itself can go away. Ordering
+        // it out releases its ~1 MB backing store within seconds and leaves nothing
+        // for WindowServer to re-render. A week-long soak of v1.0 found the OS
+        // orphaning one dead copy of that surface every few desktop events, ~180 of
+        // them in 34 hours, 160 MB. No window, nothing to orphan.
+        separator.button?.window?.orderOut(nil)
         toggle.button?.image = dot
+        reportIfBloated()
     }
 
     func expand() {
         isCollapsed = false
+        separator.button?.window?.orderFront(nil)
         separator.length = NSStatusItem.variableLength
         separator.button?.image = bar
         separator.button?.isEnabled = true
@@ -182,6 +192,25 @@ final class MenuBar: NSObject, NSMenuDelegate {
             return
         }
         collapse()
+    }
+
+    // The number that matters is phys_footprint (what Activity Monitor shows), not
+    // RSS — Hidden Bar's leak sat almost entirely in swap, where RSS can't see it.
+    // Checked at collapse, so it costs nothing while idle. Logs once, then shuts up.
+    private var reportedBloat = false
+    private func reportIfBloated() {
+        guard !reportedBloat else { return }
+        var info = rusage_info_v4()
+        let ok = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0)
+            }
+        }
+        let mb = ok == 0 ? info.ri_phys_footprint / 1_048_576 : 0
+        if mb > 100 {
+            reportedBloat = true
+            NSLog("Tuck: footprint is %d MB — that's a leak. Run `footprint -p $(pgrep -x Tuck)` and file an issue.", mb)
+        }
     }
 
     private var mouseIsInMenuBar: Bool {

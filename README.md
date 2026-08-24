@@ -12,6 +12,8 @@ No arrows, no `•••`, nothing borrowed from Hidden Bar or Bartender. One qu
 
 Same trick every one of these apps uses, because macOS has no API for hiding another app's status item: when you collapse, the separator gets very wide and shoves everything left of it off the screen. Hidden Bar used a 10,000-point constant for that width and the menu bar layout engine choked on it over time. Tuck bounds it to your screen width.
 
+Then it goes one further: once the wide length is registered with the menu bar, the window itself is ordered out. The push lives in the layout, not in the window — so while tucked there is no screen-wide window at all, and the ~1 MB backing store WindowServer keeps for one is released. That matters because macOS quietly orphans dead copies of that surface on desktop events: a 34-hour soak of v1.0 collected 160 MB of them, invisible to RSS because they sat in swap. No window, nothing to orphan.
+
 The rest is just not being sloppy:
 
 - The three glyphs are drawn once and reused. No SF Symbols, no asset catalog. Hidden Bar rebuilt its images on every click.
@@ -20,7 +22,7 @@ The rest is just not being sloppy:
 - No global mouse monitor. Auto-hide checks where the pointer is at the moment it fires, not continuously.
 - While tucked there is no timer at all. The process is asleep: zero idle wakeups until you click.
 
-On my machine it settles at 16 MB resident, 0.0% CPU, 95 KB binary, and stays there. If yours doesn't, that's a bug.
+On my machine it settles at 13 MB footprint, 0.0% CPU, 112 KB binary, and stays there. If yours doesn't, that's a bug — and Tuck notices on its own: if its footprint ever crosses 100 MB it writes one line to the system log telling you to file an issue.
 
 ## Install
 
@@ -55,10 +57,12 @@ Takes effect next time it schedules a hide.
 ## Check it isn't leaking
 
 ```sh
-ps -o rss= -p $(pgrep -x Tuck)   # resident memory in KB
+footprint -p $(pgrep -x Tuck)
 ```
 
 Run that today, run it in three days. Same number, or file an issue.
+
+Not `ps`, and not RSS. v1.0 leaked 160 MB while its RSS read a spotless 7 MB, because the leak sat in swap where RSS can't see it. `footprint` reports what Activity Monitor's Memory column shows, wherever the pages live.
 
 ## Iterate
 
