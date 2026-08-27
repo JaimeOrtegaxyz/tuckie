@@ -3,11 +3,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "Tuck",
+    name: "tuckie",
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(
-            name: "Tuck",
+            name: "tuckie",
             path: "Sources",
             linkerSettings: [
                 .linkedFramework("AppKit"),

@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>com.tuck.app</string>
+    <string>com.tuckie.app</string>
     <key>CFBundleName</key>
-    <string>Tuck</string>
+    <string>tuckie</string>
     <key>CFBundleDisplayName</key>
-    <string>Tuck</string>
+    <string>tuckie</string>
     <key>CFBundleExecutable</key>
-    <string>Tuck</string>
+    <string>tuckie</string>
     <key>CFBundleVersion</key>
     <string>1.1</string>
     <key>CFBundleShortVersionString</key>

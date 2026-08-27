@@ -1,6 +1,6 @@
 .build/
 .swiftpm/
-Tuck.app/
+tuckie.app/
 .DS_Store
 soak.csv
-tuck-soak.sh
+tuckie-soak.sh

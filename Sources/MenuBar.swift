@@ -22,7 +22,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     private let dot = glyph(width: 16, "Show tucked items") {
         NSBezierPath(ovalIn: NSRect(x: 4.5, y: 4.5, width: 7, height: 7)).fill()
     }
-    private let ring = glyph(width: 16, "Tuck items away") {
+    private let ring = glyph(width: 16, "tuckie items away") {
         NSBezierPath(ovalIn: NSRect(x: 5, y: 5, width: 6, height: 6)).stroke()
     }
     private let bar = glyph(width: 8, "Fold") {
@@ -67,8 +67,8 @@ final class MenuBar: NSObject, NSMenuDelegate {
         separator = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
-        toggle.autosaveName = "tuck.toggle"
-        separator.autosaveName = "tuck.separator"
+        toggle.autosaveName = "tuckie.toggle"
+        separator.autosaveName = "tuckie.separator"
 
         if let button = toggle.button {
             button.image = ring
@@ -90,7 +90,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         menu.addItem(autoHideItem)
         menu.addItem(loginItem)
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Quit Tuck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit tuckie", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         menu.delegate = self
 
         // Registered once. Hidden Bar re-registered observers every time its menu was rebuilt.
@@ -102,7 +102,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
             self.separator.button?.window?.orderOut(nil)
         }
 
-        // `kill -USR1 $(pgrep -x Tuck)` toggles, for scripts and hotkey tools.
+        // `kill -USR1 $(pgrep -x tuckie)` toggles, for scripts and hotkey tools.
         signal(SIGUSR1, SIG_IGN)
         signalSource = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
         signalSource?.setEventHandler { [weak self] in self?.toggleTucked() }
@@ -209,7 +209,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         let mb = ok == 0 ? info.ri_phys_footprint / 1_048_576 : 0
         if mb > 100 {
             reportedBloat = true
-            NSLog("Tuck: footprint is %d MB — that's a leak. Run `footprint -p $(pgrep -x Tuck)` and file an issue.", mb)
+            NSLog("tuckie: footprint is %d MB — that's a leak. Run `footprint -p $(pgrep -x tuckie)` and file an issue.", mb)
         }
     }
 
@@ -268,7 +268,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
                 try SMAppService.mainApp.register()
             }
         } catch {
-            NSLog("Tuck: launch at login failed: \(error)")
+            NSLog("tuckie: launch at login failed: \(error)")
         }
     }
 }

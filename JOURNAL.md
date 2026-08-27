@@ -10,4 +10,4 @@ I mean, I could just fork the thing and try the PRs myself. But hey: what if we 
 
 But I really want something like this on my screen so, off to iterate I go. Worst case this becomes a cautionary tale or something.
 
-![tuck up there, in glorious action](assets/journal/2026-08-24-tuck-in-action.png)
+![tuckie up there, in glorious action](assets/journal/2026-08-24-tuckie-in-action.png)

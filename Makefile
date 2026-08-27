@@ -1,6 +1,6 @@
 .PHONY: build clean run install
 
-APP = Tuck
+APP = tuckie
 
 build:
 	swift build -c release
