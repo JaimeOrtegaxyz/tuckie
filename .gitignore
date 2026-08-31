@@ -2,5 +2,5 @@
 .swiftpm/
 tuckie.app/
 .DS_Store
-soak.csv
+soak*.csv
 tuckie-soak.sh
