@@ -1,4 +1,8 @@
-# tuckie
+<p align="center">
+  <img src="tuckie-logo.svg" alt="tuckie" height="150">
+</p>
+
+<br>
 
 Hidden Bar was quietly eating 2.3 GB of RAM on my 8 GB iMac. A menu bar app. Something whose entire job is to make a few icons go away was sitting on a third of the machine's memory and helping shove Chrome and Codex out of it. When I went looking, the leaks were known upstream and had been open for months.
 
