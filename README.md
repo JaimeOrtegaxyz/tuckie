@@ -16,7 +16,9 @@ No arrows, no `•••`, nothing borrowed from Hidden Bar or Bartender. One qu
 
 Same trick every one of these apps uses, because macOS has no API for hiding another app's status item: when you collapse, the separator gets very wide and shoves everything left of it off the screen. Hidden Bar used a 10,000-point constant for that width and the menu bar layout engine choked on it over time. tuckie bounds it to your screen width.
 
-Then it goes one further: once the wide length is registered with the menu bar, the window itself is ordered out. The push lives in the layout, not in the window — so while tucked there is no screen-wide window at all, and the ~1 MB backing store WindowServer keeps for one is released. That matters because macOS quietly orphans dead copies of that surface on desktop events: a 34-hour soak of v1.0 collected 160 MB of them, invisible to RSS because they sat in swap. No window, nothing to orphan.
+That alone isn't enough. A screen-wide status item costs a screen-wide surface (~0.9 MB on a 4.5K iMac), and on macOS 26 each time that window hops between displays a dead copy of it is orphaned and charged to the app. v1.0 collected 289 MB of them in three days. v1.1 ordered the wide window out while tucked and claimed that left "nothing to orphan". It didn't: it still reached 800 MB in a week, invisible to RSS because it all sat in swap.
+
+So now the separator's button is hidden *before* it's stretched, so nothing screen-wide is ever drawn, and the window is ordered out again whenever macOS brings it back while tucked. The push lives in the layout, not in the window. The details and how to soak-test it are in [docs/memory.md](docs/memory.md).
 
 The rest is just not being sloppy:
 
@@ -26,7 +28,7 @@ The rest is just not being sloppy:
 - No global mouse monitor. Auto-hide checks where the pointer is at the moment it fires, not continuously.
 - While tucked there is no timer at all. The process is asleep: zero idle wakeups until you click.
 
-On my machine it settles at 13 MB footprint, 0.0% CPU, 112 KB binary, and stays there. If yours doesn't, that's a bug — and tuckie notices on its own: if its footprint ever crosses 100 MB it writes one line to the system log telling you to file an issue.
+The goal is a footprint that settles around 13 MB, 0.0% CPU, 112 KB binary, and stays there. If yours doesn't, that's a bug — and tuckie notices on its own: if its footprint ever crosses 100 MB it writes one line to the system log telling you to file an issue.
 
 ## Install
 
@@ -66,7 +68,7 @@ footprint -p $(pgrep -x tuckie)
 
 Run that today, run it in three days. Same number, or file an issue.
 
-Not `ps`, and not RSS. v1.0 leaked 160 MB while its RSS read a spotless 7 MB, because the leak sat in swap where RSS can't see it. `footprint` reports what Activity Monitor's Memory column shows, wherever the pages live.
+Not `ps`, and not RSS. v1.1 leaked 800 MB while its RSS read a spotless 7 MB, because the leak sat in swap where RSS can't see it. `footprint` reports what Activity Monitor's Memory column shows, wherever the pages live.
 
 ## Iterate
 

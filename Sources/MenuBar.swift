@@ -47,6 +47,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     private var isCollapsed = false
     private var autoHideTimer: Timer?
     private var screenObserver: NSObjectProtocol?
+    private var windowObservers: [NSObjectProtocol] = []
     private var signalSource: DispatchSourceSignal?
 
     private let defaults = UserDefaults.standard
@@ -99,7 +100,23 @@ final class MenuBar: NSObject, NSMenuDelegate {
         ) { [weak self] _ in
             guard let self, self.isCollapsed else { return }
             self.separator.length = self.collapsedLength
-            self.separator.button?.window?.orderOut(nil)
+            self.orderOutSeparator()
+        }
+
+        // Ordering the wide window out in collapse() doesn't always stick: v1.1 still
+        // reached 800 MB in a week, leaking in lockstep with a test build that never
+        // ordered it out. Something in macOS can bring it back while we're tucked. So
+        // whenever the separator's window moves or changes visibility while tucked,
+        // send it out again. See docs/memory.md.
+        for name in [NSWindow.didMoveNotification, NSWindow.didChangeOcclusionStateNotification] {
+            windowObservers.append(NotificationCenter.default.addObserver(
+                forName: name, object: nil, queue: .main
+            ) { [weak self] note in
+                guard let self, self.isCollapsed,
+                      let window = self.separator.button?.window,
+                      note.object as? NSWindow === window, window.isVisible else { return }
+                self.orderOutSeparator()
+            })
         }
 
         // `kill -USR1 $(pgrep -x tuckie)` toggles, for scripts and hotkey tools.
@@ -117,6 +134,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         cancelAutoHide()
         signalSource?.cancel()
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
+        windowObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
     // MARK: - Collapse / expand
@@ -132,16 +150,21 @@ final class MenuBar: NSObject, NSMenuDelegate {
         isCollapsed = true
         separator.button?.image = nil
         separator.button?.isEnabled = false
+        // Hidden before it's stretched, so the button is never drawn screen-wide. Once it
+        // has been, every hop of the window between displays orphans a full-width copy of
+        // that surface (~0.9 MB at 2x), and ordering the window out afterwards didn't stop it.
+        separator.button?.isHidden = true
         separator.length = collapsedLength
         // The push lives in the status bar's LAYOUT, not in the window: once the
-        // length is registered, the screen-wide window itself can go away. Ordering
-        // it out releases its ~1 MB backing store within seconds and leaves nothing
-        // for WindowServer to re-render. A week-long soak of v1.0 found the OS
-        // orphaning one dead copy of that surface every few desktop events, ~180 of
-        // them in 34 hours, 160 MB. No window, nothing to orphan.
-        separator.button?.window?.orderOut(nil)
+        // length is registered, the screen-wide window itself can go away.
+        orderOutSeparator()
         toggle.button?.image = dot
         reportIfBloated()
+    }
+
+    private func orderOutSeparator() {
+        guard let window = separator.button?.window else { return }
+        window.orderOut(nil)
     }
 
     func expand() {
@@ -149,6 +172,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         separator.button?.window?.orderFront(nil)
         separator.length = NSStatusItem.variableLength
         separator.button?.image = bar
+        separator.button?.isHidden = false
         separator.button?.isEnabled = true
         toggle.button?.image = ring
         scheduleAutoHide()
