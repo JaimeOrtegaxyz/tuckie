@@ -127,9 +127,26 @@ final class MenuBar: NSObject, NSMenuDelegate {
         signalSource?.setEventHandler { [weak self] in self?.toggleTucked() }
         signalSource?.resume()
 
-        // Start tucked. Give the menu bar a beat to lay the items out first, so the
-        // position check in collapse() has real coordinates to look at.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.collapse() }
+        // Start tucked, once the menu bar has actually placed both items. A fixed delay
+        // used to race the layout: on a slow login the frames were still at the origin,
+        // the position check failed, and tuckie beeped and started open.
+        collapseOncePlaced()
+    }
+
+    private func collapseOncePlaced(attempt: Int = 0) {
+        if itemsArePlaced || attempt >= 80 {
+            collapse()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.collapseOncePlaced(attempt: attempt + 1) }
+        }
+    }
+
+    /// Both items sit in a menu bar, side by side. While the bar is still shuffling them in,
+    /// both windows can briefly share the bar's right edge, which says nothing about order.
+    private var itemsArePlaced: Bool {
+        guard let separatorInset = insetFromRight(of: separator),
+              let toggleInset = insetFromRight(of: toggle) else { return false }
+        return separatorInset != toggleInset
     }
 
     deinit {
@@ -184,6 +201,18 @@ final class MenuBar: NSObject, NSMenuDelegate {
         guard let separatorX = separator.button?.window?.frame.minX,
               let toggleX = toggle.button?.window?.frame.minX else { return false }
         return separatorX < toggleX
+    }
+
+    private func insetFromRight(of item: NSStatusItem) -> CGFloat? {
+        guard let window = item.button?.window, let screen = menuBarScreen(of: item) else { return nil }
+        return screen.frame.maxX - window.frame.maxX
+    }
+
+    /// The screen whose menu bar holds the item's window: the window's top edge sits on that
+    /// screen's top edge. Nil until the menu bar has laid the item out.
+    private func menuBarScreen(of item: NSStatusItem) -> NSScreen? {
+        guard let window = item.button?.window else { return nil }
+        return NSScreen.screens.first { abs($0.frame.maxY - window.frame.maxY) < 1 }
     }
 
     /// Bounded to the widest attached screen. Hidden Bar's original 10_000pt constant is
