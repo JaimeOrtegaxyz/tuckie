@@ -197,10 +197,14 @@ final class MenuBar: NSObject, NSMenuDelegate {
         scheduleAutoHide()
     }
 
+    // Status items are right-aligned, in the same order on every display, so the distance
+    // from the right edge of whichever menu bar an item sits in is comparable even when the
+    // two windows are on different displays. Raw x isn't: with two displays the toggle can
+    // sit in the HP's bar while the separator sits in the iMac's.
     private var separatorIsLeftOfToggle: Bool {
-        guard let separatorX = separator.button?.window?.frame.minX,
-              let toggleX = toggle.button?.window?.frame.minX else { return false }
-        return separatorX < toggleX
+        guard let separatorInset = insetFromRight(of: separator),
+              let toggleInset = insetFromRight(of: toggle) else { return false }
+        return separatorInset > toggleInset
     }
 
     private func insetFromRight(of item: NSStatusItem) -> CGFloat? {
