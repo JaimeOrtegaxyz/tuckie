@@ -16,9 +16,9 @@ No arrows, no `•••`, nothing borrowed from Hidden Bar or Bartender. One qu
 
 Same trick every one of these apps uses, because macOS has no API for hiding another app's status item: when you collapse, the separator gets very wide and shoves everything left of it off the screen. Hidden Bar used a 10,000-point constant for that width and the menu bar layout engine choked on it over time. tuckie bounds it to your screen width.
 
-That alone isn't enough. A screen-wide status item costs a screen-wide surface (~0.9 MB on a 4.5K iMac), and on macOS 26 each time that window hops between displays a dead copy of it is orphaned and charged to the app. v1.0 collected 289 MB of them in three days. v1.1 ordered the wide window out while tucked and claimed that left "nothing to orphan". It didn't: it still reached 800 MB in a week, invisible to RSS because it all sat in swap.
+That alone isn't enough on macOS 26. There, status items are scene-backed, and every time your pointer crosses to another device with Universal Control the system asks the app for a *replicant* of each item: AppKit builds a second window of the item's length, with its own window-server layer tree, and on the way back it frees the window but never the layer tree. For a screen-wide separator that's a ~0.9 MB surface charged to the app per crossing, invisible to RSS because it sits in swap. v1.0 collected 289 MB of those in three days; v1.1 ordered the wide window out while tucked, which did nothing, and reached 900 MB in a week.
 
-So now the separator's button is hidden *before* it's stretched, so nothing screen-wide is ever drawn, and the window is ordered out again whenever macOS brings it back while tucked. The push lives in the layout, not in the window. The details and how to soak-test it are in [docs/memory.md](docs/memory.md).
+So tuckie now pairs each replicant with the layer tree AppKit made for it and releases that tree itself once the system has torn the replicant down. It's a workaround for an AppKit bug, done through private API looked up by name, and a no-op on macOS 13–15 where the bug doesn't exist. The details and how to soak-test it are in [docs/memory.md](docs/memory.md).
 
 The rest is just not being sloppy:
 
