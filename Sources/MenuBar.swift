@@ -99,7 +99,9 @@ final class MenuBar: NSObject, NSMenuDelegate {
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
             guard let self, self.isCollapsed else { return }
-            self.separator.length = self.collapsedLength
+            // Only write the length when it actually changes: on macOS 26 every status item
+            // write is a scene commit, and those aren't free (see ReplicantLeak.swift).
+            if self.separator.length != self.collapsedLength { self.separator.length = self.collapsedLength }
             self.orderOutSeparator()
         }
 
