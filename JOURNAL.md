@@ -1,5 +1,9 @@
 # Journal
 
+## 2026-10-14, 20:38
+
+My God, we finally fixed it, and the leak came down to my cursor going back and forth to another computer. But it's fixed now. I think we now need either some proper branding (you always do) or some more cool features.
+
 ## 2026-08-24, 13:18
 
 Funny how one can think of a technical problem as easy to solve with these things, but it might not be as easy. But it's always a good learning.
