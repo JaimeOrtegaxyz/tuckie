@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Swift version
+        run: swift --version
+      - name: Build app bundle (Apple Silicon only)
+        run: |
+          make build
+          test "$(lipo -archs tuckie.app/Contents/MacOS/tuckie)" = "arm64"
+          codesign --verify --strict tuckie.app

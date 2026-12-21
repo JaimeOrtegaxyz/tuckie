@@ -4,3 +4,5 @@ tuckie.app/
 .DS_Store
 soak*.csv
 tuckie-soak.sh
+explorations/
+dist/
