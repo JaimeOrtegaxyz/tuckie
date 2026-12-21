@@ -1,0 +1,33 @@
+name: Memory keeps growing
+description: tuckie's footprint went up over days, or it logged that it crossed 100 MB.
+labels: [leak]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks. A leak report is the most useful thing you can send. Please use `footprint`, not `ps` or RSS: a leak can sit in swap, where RSS doesn't see it.
+  - type: textarea
+    id: footprint
+    attributes:
+      label: footprint output, twice
+      description: Run `footprint -p $(pgrep -x tuckie)` and paste the summary. Then paste it again a day or more later, without restarting tuckie.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: uptime
+    attributes:
+      label: How long had tuckie been running?
+      placeholder: e.g. 3 days
+  - type: input
+    id: versions
+    attributes:
+      label: tuckie version, macOS version, Mac
+      placeholder: e.g. tuckie 1.3, macOS 26.5, MacBook Air M2
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Anything unusual about your setup?
+      description: More than one display, Universal Control or Sidecar, many menu bar icons, a menu bar manager running alongside.
