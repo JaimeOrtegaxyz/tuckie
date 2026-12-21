@@ -1,0 +1,26 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg-blue" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3278DE"/>
+      <stop offset="50%" stop-color="#296DD0"/>
+      <stop offset="100%" stop-color="#215EB8"/>
+    </linearGradient>
+    <linearGradient id="bg-lime" x1="512" y1="164" x2="512" y2="860" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D2DC58"/>
+      <stop offset="55%" stop-color="#C9D34E"/>
+      <stop offset="100%" stop-color="#BCC743"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer macOS Big Sur continuous squircle in brand blue -->
+  <path d="M 383.4 100.0 L 640.6 100.0 C 722.2 100.0 763.0 100.0 799.8 112.1 C 854.9 132.2 891.8 169.1 911.9 224.2 C 924.0 261.0 924.0 301.8 924.0 383.4 L 924.0 640.6 C 924.0 722.2 924.0 763.0 911.9 799.8 C 891.8 854.9 854.9 891.8 799.8 911.9 C 763.0 924.0 722.2 924.0 640.6 924.0 L 383.4 924.0 C 301.8 924.0 261.0 924.0 224.2 911.9 C 169.1 891.8 132.2 854.9 112.1 799.8 C 100.0 763.0 100.0 722.2 100.0 640.6 L 100.0 383.4 C 100.0 301.8 100.0 261.0 112.1 224.2 C 132.2 169.1 169.1 132.2 224.2 112.1 C 261.0 100.0 301.8 100.0 383.4 100.0 Z" fill="url(#bg-blue)"/>
+
+  <!-- Concentric inner squircle in brand yellow-green -->
+  <path d="M 349.6 164.0 L 674.4 164.0 C 727.9 164.0 754.6 164.0 778.7 172.0 C 814.7 185.1 838.9 209.3 852.0 245.3 C 860.0 269.4 860.0 296.1 860.0 349.6 L 860.0 674.4 C 860.0 727.9 860.0 754.6 852.0 778.7 C 838.9 814.7 814.7 838.9 778.7 852.0 C 754.6 860.0 727.9 860.0 674.4 860.0 L 349.6 860.0 C 296.1 860.0 269.4 860.0 245.3 852.0 C 209.3 838.9 185.1 814.7 172.0 778.7 C 164.0 754.6 164.0 727.9 164.0 674.4 L 164.0 349.6 C 164.0 296.1 164.0 269.4 172.0 245.3 C 185.1 209.3 209.3 185.1 245.3 172.0 C 269.4 164.0 296.1 164.0 349.6 164.0 Z" fill="url(#bg-lime)"/>
+
+  <!-- Single fused black contour and rightward cast shadow -->
+  <path d="M 561.5 270.0 A 250.0 250.0 0 1 1 516.3 766.2 A 258.0 258.0 0 1 1 561.5 270.0 Z" fill="#000000"/>
+
+  <!-- Geometric circle dot in brand red -->
+  <circle cx="472" cy="512" r="200" fill="#E73C28"/>
+</svg>

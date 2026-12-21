@@ -9,9 +9,9 @@ import ServiceManagement
 ///
 /// Collapsing stretches the bar (bounded to screen width) so everything to its
 /// left is pushed off-screen. Same trick Hidden Bar, Vanilla and Dozer use,
-/// since there's no API for hiding another app's status item. Done here with
-/// the discipline Hidden Bar was missing: images built once, one timer, one
-/// observer, nothing re-created or re-registered per click.
+/// since there's no API for hiding another app's status item. Kept cheap on
+/// purpose: images built once, one timer, one observer, nothing re-created or
+/// re-registered per click.
 final class MenuBar: NSObject, NSMenuDelegate {
 
     private let toggle: NSStatusItem
@@ -91,10 +91,13 @@ final class MenuBar: NSObject, NSMenuDelegate {
         menu.addItem(autoHideItem)
         menu.addItem(loginItem)
         menu.addItem(.separator())
+        let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updateItem.target = self
+        menu.addItem(updateItem)
         menu.addItem(NSMenuItem(title: "Quit tuckie", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         menu.delegate = self
 
-        // Registered once. Hidden Bar re-registered observers every time its menu was rebuilt.
+        // Registered once, never re-registered when the menu changes.
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -219,8 +222,8 @@ final class MenuBar: NSObject, NSMenuDelegate {
         return NSScreen.screens.first { abs($0.frame.maxY - window.frame.maxY) < 1 }
     }
 
-    /// Bounded to the widest attached screen. Hidden Bar's original 10_000pt constant is
-    /// what made the menu bar layout engine thrash (dwarvesf/hidden #343).
+    /// Bounded to the widest attached screen. A fixed 10_000pt length makes the menu bar
+    /// layout engine thrash (see dwarvesf/hidden #343, where that was found and fixed).
     private var collapsedLength: CGFloat {
         NSScreen.screens.map(\.frame.width).max() ?? 1920
     }
@@ -245,7 +248,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     private func autoHideFired() {
         autoHideTimer = nil
         // Don't yank the bar out from under the pointer. This is a one-off check at fire
-        // time, not a global mouse monitor (which is what leaked in Hidden Bar).
+        // time, not a global mouse monitor, which would cost something on every mouse move.
         if mouseIsInMenuBar {
             scheduleAutoHide(after: 3)
             return
@@ -254,7 +257,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     }
 
     // The number that matters is phys_footprint (what Activity Monitor shows), not
-    // RSS — Hidden Bar's leak sat almost entirely in swap, where RSS can't see it.
+    // RSS: the replicant leak sat almost entirely in swap, where RSS can't see it.
     // Checked at collapse, so it costs nothing while idle. Logs once, then shuts up.
     private var reportedBloat = false
     private func reportIfBloated() {
@@ -317,6 +320,10 @@ final class MenuBar: NSObject, NSMenuDelegate {
         defaults.set(!autoHideEnabled, forKey: Key.autoHide)
         guard !isCollapsed else { return }
         if autoHideEnabled { scheduleAutoHide() } else { cancelAutoHide() }
+    }
+
+    @objc private func checkForUpdates() {
+        UpdateCheck.run()
     }
 
     @objc private func toggleLaunchAtLogin() {
