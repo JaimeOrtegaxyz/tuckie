@@ -3,8 +3,9 @@
 APP     = tuckie
 VERSION = $(shell /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
 
-# Release signing. Override on the command line to sign with your own identity.
-SIGN_ID        ?= Developer ID Application: Jesús Jaime Ortega Cruz (GU57FJMCH4)
+# Release signing: any unique part of the certificate name works. Override on the
+# command line if your keychain holds more than one Developer ID Application identity.
+SIGN_ID        ?= Developer ID Application
 NOTARY_PROFILE ?= islands-notary
 
 # Apple Silicon only, like the binary that has been soak-tested. Intel isn't tested.
